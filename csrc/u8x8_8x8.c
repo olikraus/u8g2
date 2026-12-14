@@ -304,53 +304,57 @@ uint16_t u8x8_ascii_next(U8X8_UNUSED u8x8_t *u8x8, uint8_t b)
 uint16_t u8x8_utf8_next(u8x8_t *u8x8, uint8_t b)
 {
   if ( b == 0 || b == '\n' )	/* '\n' terminates the string to support the string list procedures */
-    return 0x0ffff;	/* end of string detected, pending UTF8 is discarded */
-  if ( u8x8->utf8_state == 0 )
   {
-    if ( b >= 0xfc )	/* 6 byte sequence */
+    u8x8->utf8_state = 0;
+    return 0x0ffff;	/* end of string detected, pending UTF8 is discarded */
+  }
+  if ( u8x8->utf8_state != 0 )
+  {
+    if ( (b & 0xc0) == 0x80 )
     {
-      u8x8->utf8_state = 5;
-      b &= 1;
+      u8x8->utf8_state--;
+      u8x8->encoding<<=6;
+      b &= 0x03f;
+      u8x8->encoding |= b;
+      if ( u8x8->utf8_state != 0 )
+	return 0x0fffe;	/* nothing to do yet */
+      return u8x8->encoding;
     }
-    else if ( b >= 0xf8 )
-    {
-      u8x8->utf8_state = 4;
-      b &= 3;
-    }
-    else if ( b >= 0xf0 )
-    {
-      u8x8->utf8_state = 3;
-      b &= 7;      
-    }
-    else if ( b >= 0xe0 )
-    {
-      u8x8->utf8_state = 2;
-      b &= 15;
-    }
-    else if ( b >= 0xc0 )
-    {
-      u8x8->utf8_state = 1;
-      b &= 0x01f;
-    }
-    else
-    {
-      /* do nothing, just use the value as encoding */
-      return b;
-    }
-    u8x8->encoding = b;
-    return 0x0fffe;
+    u8x8->utf8_state = 0;	/* illegal continuation byte: reset state and process b as new sequence */
+  }
+
+  if ( b >= 0xfc )	/* 6 byte sequence */
+  {
+    u8x8->utf8_state = 5;
+    b &= 1;
+  }
+  else if ( b >= 0xf8 )
+  {
+    u8x8->utf8_state = 4;
+    b &= 3;
+  }
+  else if ( b >= 0xf0 )
+  {
+    u8x8->utf8_state = 3;
+    b &= 7;
+  }
+  else if ( b >= 0xe0 )
+  {
+    u8x8->utf8_state = 2;
+    b &= 15;
+  }
+  else if ( b >= 0xc0 )
+  {
+    u8x8->utf8_state = 1;
+    b &= 0x01f;
   }
   else
   {
-    u8x8->utf8_state--;
-    /* The case b < 0x080 (an illegal UTF8 encoding) is not checked here. */
-    u8x8->encoding<<=6;
-    b &= 0x03f;
-    u8x8->encoding |= b;
-    if ( u8x8->utf8_state != 0 )
-      return 0x0fffe;	/* nothing to do yet */
+    /* do nothing, just use the value as encoding */
+    return b;
   }
-  return u8x8->encoding;
+  u8x8->encoding = b;
+  return 0x0fffe;
 }
 
 
