@@ -67,7 +67,9 @@ const char *u8x8_GetStringLineStart(uint8_t line_idx, const char *str )
 {
   char e;
   uint8_t line_cnt = 1;
-  
+
+  if ( str == NULL )
+    return NULL;
   if ( line_idx == 0 )
     return str;
 
