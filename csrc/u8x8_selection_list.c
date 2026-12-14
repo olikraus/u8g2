@@ -59,6 +59,8 @@ void u8sl_Next(u8sl_t *u8sl)
 
 void u8sl_Prev(u8sl_t *u8sl)
 {
+  if ( u8sl->total == 0 )
+    return;
   if ( u8sl->current_pos == 0 )
   {
     u8sl->current_pos = u8sl->total - 1;
@@ -142,12 +144,17 @@ uint8_t u8x8_UserInterfaceSelectionList(u8x8_t *u8x8, const char *title, uint8_t
   {
     title_lines = u8x8_DrawUTF8Lines(u8x8, u8sl.x, u8sl.y, u8x8_GetCols(u8x8), title);
     u8sl.y+=title_lines;
-    u8sl.visible-=title_lines;
+    if ( title_lines >= u8sl.visible )
+      u8sl.visible = 0;
+    else
+      u8sl.visible -= title_lines;
   }
-  
+
+  if ( u8sl.total == 0 )
+    return 0;
+
   if ( u8sl.current_pos >= u8sl.total )
     u8sl.current_pos = u8sl.total-1;
-
   
   u8x8_DrawSelectionList(u8x8, &u8sl, u8x8_sl_string_line_cb, sl);
 
