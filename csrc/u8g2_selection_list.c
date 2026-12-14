@@ -221,12 +221,13 @@ uint8_t u8g2_UserInterfaceSelectionList(u8g2_t *u8g2, const char *title, uint8_t
   if ( start_pos > 0 )	/* issue 112 */
     start_pos--;		/* issue 112 */
 
-
   if ( title_lines > 0 )
   {
 	display_lines = (u8g2_GetDisplayHeight(u8g2)-3) / line_height;
-	u8sl.visible = display_lines;
-	u8sl.visible -= title_lines;
+	if ( title_lines >= display_lines )
+	  u8sl.visible = 0;
+	else
+	  u8sl.visible = display_lines - title_lines;
   }
   else
   {
@@ -235,6 +236,9 @@ uint8_t u8g2_UserInterfaceSelectionList(u8g2_t *u8g2, const char *title, uint8_t
   }
 
   u8sl.total = u8x8_GetStringLineCnt(sl);
+  if ( u8sl.total == 0 )
+    return 0;
+
   u8sl.first_pos = 0;
   u8sl.current_pos = start_pos;
 
