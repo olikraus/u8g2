@@ -52,6 +52,8 @@ uint8_t u8g2_GetKerning(U8X8_UNUSED u8g2_t *u8g2, u8g2_kerning_t *kerning, uint1
   
   /* search for the encoding in the first table */
   cnt = kerning->first_table_cnt;
+  if ( cnt == 0 )
+    return 0;
   cnt--;	/* ignore the last element of the table, which is 0x0ffff */
   for( i1 = 0; i1 < cnt; i1++ )
   {
