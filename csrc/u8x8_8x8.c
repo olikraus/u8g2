@@ -304,7 +304,10 @@ uint16_t u8x8_ascii_next(U8X8_UNUSED u8x8_t *u8x8, uint8_t b)
 uint16_t u8x8_utf8_next(u8x8_t *u8x8, uint8_t b)
 {
   if ( b == 0 || b == '\n' )	/* '\n' terminates the string to support the string list procedures */
+  {
+    u8x8->utf8_state = 0; /* PR 2825 */
     return 0x0ffff;	/* end of string detected, pending UTF8 is discarded */
+  }
   if ( u8x8->utf8_state == 0 )
   {
     if ( b >= 0xfc )	/* 6 byte sequence */

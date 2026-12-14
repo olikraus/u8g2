@@ -372,4 +372,4 @@ https://github.com/olikraus/u8g2 ChangeLog
   * Added isGlyph() to the C++ API (issue 2797)
   * CH1115 88x48  (PR 2803)
   * Bugfix: Handle zero len clipping (issue 2809)
-  
+  * Improved speed for I2C with UC16xx controllers (PR 2824)
