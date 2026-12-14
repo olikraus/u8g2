@@ -18,7 +18,7 @@ int main(void)
 
   u8x8_SetFont(&u8x8, u8x8_font_amstrad_cpc_extended_f);
   
-  u8x8_UserInterfaceSelectionList(&u8x8, "Title", 1, "abc\ndef\nghi\njkl\nmno");
+  u8x8_UserInterfaceSelectionList(&u8x8, "Title", 1, "abc\ndef\nghi\njkl\nmno\n1\n2\n3\n4");
 
   return 0;
 }
