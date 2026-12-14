@@ -1109,7 +1109,6 @@ u8g2_uint_t u8g2_DrawExtendedUTF8(u8g2_t *u8g2, u8g2_uint_t x, u8g2_uint_t y, ui
       else
       {
 	x += delta;
-	x -= k;
       }
       
       sum += delta;    
