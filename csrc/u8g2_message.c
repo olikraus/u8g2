@@ -50,7 +50,8 @@ uint8_t u8g2_draw_button_line(u8g2_t *u8g2, u8g2_uint_t y, u8g2_uint_t w, uint8_
   u8g2_uint_t x;
 	
   cnt = u8x8_GetStringLineCnt(s);
-  
+  if ( cnt == 0 )
+    return 0;  
 	
   /* calculate the width of the button line */
   button_line_width = 0;
@@ -170,25 +171,31 @@ uint8_t u8g2_UserInterfaceMessage(u8g2_t *u8g2, const char *title1, const char *
 	  
       for(;;)
       {
-	    event = u8x8_GetMenuEvent(u8g2_GetU8x8(u8g2));
-	    if ( event == U8X8_MSG_GPIO_MENU_SELECT )
-	      return cursor+1;
-	    else if ( event == U8X8_MSG_GPIO_MENU_HOME )
-	      return 0;
-	    else if ( event == U8X8_MSG_GPIO_MENU_NEXT || event == U8X8_MSG_GPIO_MENU_DOWN )
-	    {
-	      cursor++;
-	      if ( cursor >= button_cnt )
-		cursor = 0;
-	      break;
-	    }
-	    else if ( event == U8X8_MSG_GPIO_MENU_PREV || event == U8X8_MSG_GPIO_MENU_UP )
-	    {
-	      if ( cursor == 0 )
-		cursor = button_cnt;
-	      cursor--;
-	      break;
-	    }    
+        event = u8x8_GetMenuEvent(u8g2_GetU8x8(u8g2));
+        if ( event == U8X8_MSG_GPIO_MENU_SELECT )
+          return (button_cnt > 0) ? (cursor+1) : 0;
+        else if ( event == U8X8_MSG_GPIO_MENU_HOME )
+          return 0;
+        else if ( event == U8X8_MSG_GPIO_MENU_NEXT || event == U8X8_MSG_GPIO_MENU_DOWN )
+        {
+          if ( button_cnt > 0 )
+          {
+            cursor++;
+            if ( cursor >= button_cnt )
+              cursor = 0;
+          }
+          break;
+        }
+        else if ( event == U8X8_MSG_GPIO_MENU_PREV || event == U8X8_MSG_GPIO_MENU_UP )
+        {
+          if ( button_cnt > 0 )
+          {
+            if ( cursor == 0 )
+              cursor = button_cnt;
+            cursor--;
+          }
+          break;
+        }
       }
   }
   /* never reached */
