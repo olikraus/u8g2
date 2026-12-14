@@ -237,7 +237,7 @@ static void pg_hline(pg_struct *pg, u8g2_t *u8g2)
     if ( x2 >= (pg_word_t)u8g2_GetDisplayWidth(u8g2) )
       return;
     if ( x2 < 0 )
-      x1 = 0;
+      x2 = 0;
     if ( x1 >= (pg_word_t)u8g2_GetDisplayWidth(u8g2) )
       x1 = u8g2_GetDisplayWidth(u8g2);
     u8g2_DrawHLine(u8g2, x2, y, x1 - x2);
