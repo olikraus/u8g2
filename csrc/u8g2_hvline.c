@@ -100,6 +100,8 @@ static uint8_t u8g2_clip_intersection2(u8g2_uint_t *ap, u8g2_uint_t *len, u8g2_u
   
   /* from now on, the asumption a <= b is ok */
   
+  if ( c >= d )
+    return 0;
   if ( a >= d )
     return 0;
   if ( b <= c )
@@ -109,11 +111,11 @@ static uint8_t u8g2_clip_intersection2(u8g2_uint_t *ap, u8g2_uint_t *len, u8g2_u
   if ( b > d )
     b = d;
   
+  b -= a;
   if ( b == 0 )         // issue https://github.com/olikraus/u8g2/issues/2809
     return 0;
   
   *ap = a;
-  b -= a;
   *len = b;
   return 1;
 }
