@@ -308,6 +308,7 @@ uint16_t u8x8_utf8_next(u8x8_t *u8x8, uint8_t b)
     u8x8->utf8_state = 0; /* PR 2825 */
     return 0x0ffff;	/* end of string detected, pending UTF8 is discarded */
   }
+restart:
   if ( u8x8->utf8_state == 0 )
   {
     if ( b >= 0xfc )	/* 6 byte sequence */
@@ -345,8 +346,12 @@ uint16_t u8x8_utf8_next(u8x8_t *u8x8, uint8_t b)
   }
   else
   {
+    if ( (b & 0xc0) != 0x80 )     /* not a valid UTF-8 continuation byte (0x80..0xbf) */
+    {
+      u8x8->utf8_state = 0;
+      goto restart;               /* resynchronize on current byte */
+    }
     u8x8->utf8_state--;
-    /* The case b < 0x080 (an illegal UTF8 encoding) is not checked here. */
     u8x8->encoding<<=6;
     b &= 0x03f;
     u8x8->encoding |= b;
