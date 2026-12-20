@@ -1818,7 +1818,9 @@ uint8_t u8g2_NextPage(u8g2_t *u8g2);
 
 // Add ability to set buffer pointer
 #ifdef __ARM_LINUX__
+#ifndef U8G2_USE_DYNAMIC_ALLOC
 #define U8G2_USE_DYNAMIC_ALLOC
+#endif
 #endif
 
 #ifdef U8G2_USE_DYNAMIC_ALLOC
