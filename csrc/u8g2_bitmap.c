@@ -61,22 +61,32 @@ void u8g2_DrawHorizontalBitmap(u8g2_t *u8g2, u8g2_uint_t x, u8g2_uint_t y, u8g2_
   mask = 128;
   while(len > 0)
   {
-    if ( *b & mask ) {
-      u8g2->draw_color = color;
-      u8g2_DrawHVLine(u8g2, x, y, 1, 0);
-    } else if ( u8g2->bitmap_transparency == 0 ) {
-      u8g2->draw_color = ncolor;
-      u8g2_DrawHVLine(u8g2, x, y, 1, 0);
-    }
+    uint8_t current_bit = (*b) & mask;
+    u8g2_uint_t run_length = 0;
 
-    x++;
-    mask >>= 1;
-    if ( mask == 0 )
+    // Determine the run length of consecutive bits with the same color
+    while (len > 0 && (current_bit == 0 ? (((*b) & mask) == 0) : (((*b) & mask) != 0)))
     {
-      mask = 128;
-      b++;
+      run_length++;
+      x++;
+      mask >>= 1;
+      if (mask == 0)
+      {
+        mask = 128;
+        b++;
+      }
+      len--;
     }
-    len--;
+    if (current_bit)
+    {
+      u8g2->draw_color = color;
+      u8g2_DrawHVLine(u8g2, x - run_length, y, run_length, 0);
+    }
+    else if (u8g2->bitmap_transparency == 0)
+    {
+      u8g2->draw_color = ncolor;
+      u8g2_DrawHVLine(u8g2, x - run_length, y, run_length, 0);
+    }
   }
   u8g2->draw_color = color;
 }
