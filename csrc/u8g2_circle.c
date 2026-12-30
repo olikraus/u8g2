@@ -36,40 +36,97 @@
 #include "u8g2.h"
 
 /*==============================================*/
-/* Circle */
+/* Quarters: used by circle, disc, ellipse and filled ellipse */
 
-static void u8g2_draw_circle_section(u8g2_t *u8g2, u8g2_uint_t x, u8g2_uint_t y, u8g2_uint_t x0, u8g2_uint_t y0, uint8_t option) U8G2_NOINLINE;
+/*
+  All procedures in this file draw each pixel only once, so that XOR mode
+  (draw color 2) works.
 
-static void u8g2_draw_circle_section(u8g2_t *u8g2, u8g2_uint_t x, u8g2_uint_t y, u8g2_uint_t x0, u8g2_uint_t y0, uint8_t option)
+  The pixels at x == 0 and y == 0 belong to two quarters. The following two
+  procedures draw them once if at least one of these quarters is selected.
+*/
+
+/* x == 0: replace the left quarters by the right quarters */
+static uint8_t u8g2_merge_left_right(uint8_t option)
 {
+  if ( option & U8G2_DRAW_UPPER_LEFT )
+    option |= U8G2_DRAW_UPPER_RIGHT;
+  if ( option & U8G2_DRAW_LOWER_LEFT )
+    option |= U8G2_DRAW_LOWER_RIGHT;
+  return option & (U8G2_DRAW_UPPER_RIGHT|U8G2_DRAW_LOWER_RIGHT);
+}
+
+/* draw the pixel at distance x and y from the center in each selected quarter */
+static void u8g2_draw_quarter_pixel(u8g2_t *u8g2, u8g2_uint_t x, u8g2_uint_t y, u8g2_uint_t x0, u8g2_uint_t y0, uint8_t option) U8G2_NOINLINE;
+static void u8g2_draw_quarter_pixel(u8g2_t *u8g2, u8g2_uint_t x, u8g2_uint_t y, u8g2_uint_t x0, u8g2_uint_t y0, uint8_t option)
+{
+    if ( x == 0 )
+      option = u8g2_merge_left_right(option);
+
+    /* y == 0: replace the lower quarters by the upper quarters */
+    if ( y == 0 )
+    {
+      if ( option & U8G2_DRAW_LOWER_RIGHT )
+	option |= U8G2_DRAW_UPPER_RIGHT;
+      if ( option & U8G2_DRAW_LOWER_LEFT )
+	option |= U8G2_DRAW_UPPER_LEFT;
+      option &= U8G2_DRAW_UPPER_RIGHT|U8G2_DRAW_UPPER_LEFT;
+    }
+
     /* upper right */
     if ( option & U8G2_DRAW_UPPER_RIGHT )
     {
       u8g2_DrawPixel(u8g2, x0 + x, y0 - y);
-      u8g2_DrawPixel(u8g2, x0 + y, y0 - x);
     }
     
     /* upper left */
     if ( option & U8G2_DRAW_UPPER_LEFT )
     {
       u8g2_DrawPixel(u8g2, x0 - x, y0 - y);
-      u8g2_DrawPixel(u8g2, x0 - y, y0 - x);
     }
     
     /* lower right */
     if ( option & U8G2_DRAW_LOWER_RIGHT )
     {
       u8g2_DrawPixel(u8g2, x0 + x, y0 + y);
-      u8g2_DrawPixel(u8g2, x0 + y, y0 + x);
     }
     
     /* lower left */
     if ( option & U8G2_DRAW_LOWER_LEFT )
     {
       u8g2_DrawPixel(u8g2, x0 - x, y0 + y);
-      u8g2_DrawPixel(u8g2, x0 - y, y0 + x);
     }
 }
+
+/* draw the column at x with the height h above and/or below y0 */
+static void u8g2_draw_half_column(u8g2_t *u8g2, u8g2_uint_t x, u8g2_uint_t y0, u8g2_uint_t h, uint8_t is_upper, uint8_t is_lower) U8G2_NOINLINE;
+static void u8g2_draw_half_column(u8g2_t *u8g2, u8g2_uint_t x, u8g2_uint_t y0, u8g2_uint_t h, uint8_t is_upper, uint8_t is_lower)
+{
+    u8g2_uint_t len = h;
+    len++;
+    if ( is_upper )
+    {
+      y0 -= h;
+      if ( is_lower )
+	len += h;
+    }
+    else if ( is_lower == 0 )
+      return;
+    u8g2_DrawVLine(u8g2, x, y0, len);
+}
+
+/* draw the column at distance x from the center with height h in each selected quarter */
+static void u8g2_draw_quarter_column(u8g2_t *u8g2, u8g2_uint_t x, u8g2_uint_t h, u8g2_uint_t x0, u8g2_uint_t y0, uint8_t option) U8G2_NOINLINE;
+static void u8g2_draw_quarter_column(u8g2_t *u8g2, u8g2_uint_t x, u8g2_uint_t h, u8g2_uint_t x0, u8g2_uint_t y0, uint8_t option)
+{
+    if ( x == 0 )
+      option = u8g2_merge_left_right(option);
+    u8g2_draw_half_column(u8g2, x0+x, y0, h, option & U8G2_DRAW_UPPER_RIGHT, option & U8G2_DRAW_LOWER_RIGHT);
+    u8g2_draw_half_column(u8g2, x0-x, y0, h, option & U8G2_DRAW_UPPER_LEFT, option & U8G2_DRAW_LOWER_LEFT);
+}
+
+/*==============================================*/
+/* Circle */
 
 static void u8g2_draw_circle(u8g2_t *u8g2, u8g2_uint_t x0, u8g2_uint_t y0, u8g2_uint_t rad, uint8_t option)
 {
@@ -88,7 +145,9 @@ static void u8g2_draw_circle(u8g2_t *u8g2, u8g2_uint_t x0, u8g2_uint_t y0, u8g2_
     x = 0;
     y = rad;
 
-    u8g2_draw_circle_section(u8g2, x, y, x0, y0, option);
+    u8g2_draw_quarter_pixel(u8g2, x, y, x0, y0, option);
+    if ( x < y )
+      u8g2_draw_quarter_pixel(u8g2, y, x, x0, y0, option);
     
     while ( x < y )
     {
@@ -102,7 +161,11 @@ static void u8g2_draw_circle(u8g2_t *u8g2, u8g2_uint_t x0, u8g2_uint_t y0, u8g2_
       ddF_x += 2;
       f += ddF_x;
 
-      u8g2_draw_circle_section(u8g2, x, y, x0, y0, option);    
+      /* x > y would repeat the pixels of the previous step */
+      if ( x <= y )
+	u8g2_draw_quarter_pixel(u8g2, x, y, x0, y0, option);
+      if ( x < y )
+	u8g2_draw_quarter_pixel(u8g2, y, x, x0, y0, option);
     }
 }
 
@@ -124,39 +187,6 @@ void u8g2_DrawCircle(u8g2_t *u8g2, u8g2_uint_t x0, u8g2_uint_t y0, u8g2_uint_t r
 /*==============================================*/
 /* Disk */
 
-static void u8g2_draw_disc_section(u8g2_t *u8g2, u8g2_uint_t x, u8g2_uint_t y, u8g2_uint_t x0, u8g2_uint_t y0, uint8_t option) U8G2_NOINLINE;
-
-static void u8g2_draw_disc_section(u8g2_t *u8g2, u8g2_uint_t x, u8g2_uint_t y, u8g2_uint_t x0, u8g2_uint_t y0, uint8_t option)
-{
-    /* upper right */
-    if ( option & U8G2_DRAW_UPPER_RIGHT )
-    {
-      u8g2_DrawVLine(u8g2, x0+x, y0-y, y+1);
-      u8g2_DrawVLine(u8g2, x0+y, y0-x, x+1);
-    }
-    
-    /* upper left */
-    if ( option & U8G2_DRAW_UPPER_LEFT )
-    {
-      u8g2_DrawVLine(u8g2, x0-x, y0-y, y+1);
-      u8g2_DrawVLine(u8g2, x0-y, y0-x, x+1);
-    }
-    
-    /* lower right */
-    if ( option & U8G2_DRAW_LOWER_RIGHT )
-    {
-      u8g2_DrawVLine(u8g2, x0+x, y0, y+1);
-      u8g2_DrawVLine(u8g2, x0+y, y0, x+1);
-    }
-    
-    /* lower left */
-    if ( option & U8G2_DRAW_LOWER_LEFT )
-    {
-      u8g2_DrawVLine(u8g2, x0-x, y0, y+1);
-      u8g2_DrawVLine(u8g2, x0-y, y0, x+1);
-    }
-}
-
 static void u8g2_draw_disc(u8g2_t *u8g2, u8g2_uint_t x0, u8g2_uint_t y0, u8g2_uint_t rad, uint8_t option)
 {
   u8g2_int_t f;
@@ -174,12 +204,14 @@ static void u8g2_draw_disc(u8g2_t *u8g2, u8g2_uint_t x0, u8g2_uint_t y0, u8g2_ui
   x = 0;
   y = rad;
 
-  u8g2_draw_disc_section(u8g2, x, y, x0, y0, option);
+  u8g2_draw_quarter_column(u8g2, x, y, x0, y0, option);
   
   while ( x < y )
   {
     if (f >= 0) 
     {
+      /* x is the final height for the column at y */
+      u8g2_draw_quarter_column(u8g2, y, x, x0, y0, option);
       y--;
       ddF_y += 2;
       f += ddF_y;
@@ -188,7 +220,9 @@ static void u8g2_draw_disc(u8g2_t *u8g2, u8g2_uint_t x0, u8g2_uint_t y0, u8g2_ui
     ddF_x += 2;
     f += ddF_x;
 
-    u8g2_draw_disc_section(u8g2, x, y, x0, y0, option);    
+    /* x > y would repeat the columns of the previous step */
+    if ( x <= y )
+      u8g2_draw_quarter_column(u8g2, x, y, x0, y0, option);
   }
 }
 
@@ -213,37 +247,10 @@ void u8g2_DrawDisc(u8g2_t *u8g2, u8g2_uint_t x0, u8g2_uint_t y0, u8g2_uint_t rad
   Source: 
     Foley, Computer Graphics, p 90
 */
-static void u8g2_draw_ellipse_section(u8g2_t *u8g2, u8g2_uint_t x, u8g2_uint_t y, u8g2_uint_t x0, u8g2_uint_t y0, uint8_t option) U8G2_NOINLINE;
-static void u8g2_draw_ellipse_section(u8g2_t *u8g2, u8g2_uint_t x, u8g2_uint_t y, u8g2_uint_t x0, u8g2_uint_t y0, uint8_t option)
-{
-    /* upper right */
-    if ( option & U8G2_DRAW_UPPER_RIGHT )
-    {
-      u8g2_DrawPixel(u8g2, x0 + x, y0 - y);
-    }
-    
-    /* upper left */
-    if ( option & U8G2_DRAW_UPPER_LEFT )
-    {
-      u8g2_DrawPixel(u8g2, x0 - x, y0 - y);
-    }
-    
-    /* lower right */
-    if ( option & U8G2_DRAW_LOWER_RIGHT )
-    {
-      u8g2_DrawPixel(u8g2, x0 + x, y0 + y);
-    }
-    
-    /* lower left */
-    if ( option & U8G2_DRAW_LOWER_LEFT )
-    {
-      u8g2_DrawPixel(u8g2, x0 - x, y0 + y);
-    }
-}
-
 static void u8g2_draw_ellipse(u8g2_t *u8g2, u8g2_uint_t x0, u8g2_uint_t y0, u8g2_uint_t rx, u8g2_uint_t ry, uint8_t option)
 {
   u8g2_uint_t x, y;
+  u8g2_uint_t x1 = 0, y1 = 0;	/* last pixel of the first part */
   u8g2_long_t xchg, ychg;
   u8g2_long_t err;
   u8g2_long_t rxrx2;
@@ -278,7 +285,9 @@ static void u8g2_draw_ellipse(u8g2_t *u8g2, u8g2_uint_t x0, u8g2_uint_t y0, u8g2
   
   while( stopx >= stopy )
   {
-    u8g2_draw_ellipse_section(u8g2, x, y, x0, y0, option);
+    u8g2_draw_quarter_pixel(u8g2, x, y, x0, y0, option);
+    x1 = x;
+    y1 = y;
     y++;
     stopy += rxrx2;
     err += ychg;
@@ -314,7 +323,9 @@ static void u8g2_draw_ellipse(u8g2_t *u8g2, u8g2_uint_t x0, u8g2_uint_t y0, u8g2
 
   while( stopx <= stopy )
   {
-    u8g2_draw_ellipse_section(u8g2, x, y, x0, y0, option);
+    /* skip the pixels which are already drawn by the first part */
+    if ( x < x1 || y > y1 )
+      u8g2_draw_quarter_pixel(u8g2, x, y, x0, y0, option);
     x++;
     stopx += ryry2;
     err += xchg;
@@ -346,37 +357,10 @@ void u8g2_DrawEllipse(u8g2_t *u8g2, u8g2_uint_t x0, u8g2_uint_t y0, u8g2_uint_t 
 /*==============================================*/
 /* Filled Ellipse */
 
-static void u8g2_draw_filled_ellipse_section(u8g2_t *u8g2, u8g2_uint_t x, u8g2_uint_t y, u8g2_uint_t x0, u8g2_uint_t y0, uint8_t option) U8G2_NOINLINE;
-static void u8g2_draw_filled_ellipse_section(u8g2_t *u8g2, u8g2_uint_t x, u8g2_uint_t y, u8g2_uint_t x0, u8g2_uint_t y0, uint8_t option)
-{
-    /* upper right */
-    if ( option & U8G2_DRAW_UPPER_RIGHT )
-    {
-      u8g2_DrawVLine(u8g2, x0+x, y0-y, y+1);
-    }
-    
-    /* upper left */
-    if ( option & U8G2_DRAW_UPPER_LEFT )
-    {
-      u8g2_DrawVLine(u8g2, x0-x, y0-y, y+1);
-    }
-    
-    /* lower right */
-    if ( option & U8G2_DRAW_LOWER_RIGHT )
-    {
-      u8g2_DrawVLine(u8g2, x0+x, y0, y+1);
-    }
-    
-    /* lower left */
-    if ( option & U8G2_DRAW_LOWER_LEFT )
-    {
-      u8g2_DrawVLine(u8g2, x0-x, y0, y+1);
-    }
-}
-
 static void u8g2_draw_filled_ellipse(u8g2_t *u8g2, u8g2_uint_t x0, u8g2_uint_t y0, u8g2_uint_t rx, u8g2_uint_t ry, uint8_t option)
 {
   u8g2_uint_t x, y;
+  u8g2_uint_t x1 = 0;	/* last column of the first part */
   u8g2_long_t xchg, ychg;
   u8g2_long_t err;
   u8g2_long_t rxrx2;
@@ -391,40 +375,6 @@ static void u8g2_draw_filled_ellipse(u8g2_t *u8g2, u8g2_uint_t x0, u8g2_uint_t y
   ryry2 *= ry;
   ryry2 *= 2;
   
-  x = rx;
-  y = 0;
-  
-  xchg = 1;
-  xchg -= rx;
-  xchg -= rx;
-  xchg *= ry;
-  xchg *= ry;
-  
-  ychg = rx;
-  ychg *= rx;
-  
-  err = 0;
-  
-  stopx = ryry2;
-  stopx *= rx;
-  stopy = 0;
-  
-  while( stopx >= stopy )
-  {
-    u8g2_draw_filled_ellipse_section(u8g2, x, y, x0, y0, option);
-    y++;
-    stopy += rxrx2;
-    err += ychg;
-    ychg += rxrx2;
-    if ( 2*err+xchg > 0 )
-    {
-      x--;
-      stopx -= ryry2;
-      err += xchg;
-      xchg += ryry2;      
-    }
-  }
-
   x = 0;
   y = ry;
   
@@ -447,7 +397,8 @@ static void u8g2_draw_filled_ellipse(u8g2_t *u8g2, u8g2_uint_t x0, u8g2_uint_t y
 
   while( stopx <= stopy )
   {
-    u8g2_draw_filled_ellipse_section(u8g2, x, y, x0, y0, option);
+    u8g2_draw_quarter_column(u8g2, x, y, x0, y0, option);
+    x1 = x;
     x++;
     stopx += ryry2;
     err += xchg;
@@ -460,7 +411,47 @@ static void u8g2_draw_filled_ellipse(u8g2_t *u8g2, u8g2_uint_t x0, u8g2_uint_t y
       ychg += rxrx2;
     }
   }
+
+  x = rx;
+  y = 0;
   
+  xchg = 1;
+  xchg -= rx;
+  xchg -= rx;
+  xchg *= ry;
+  xchg *= ry;
+
+  ychg = rx;
+  ychg *= rx;
+
+  err = 0;
+
+  stopx = ryry2;
+  stopx *= rx;
+  stopy = 0;
+
+  while( stopx >= stopy )
+  {
+    y++;
+    stopy += rxrx2;
+    err += ychg;
+    ychg += rxrx2;
+    if ( 2*err+xchg > 0 )
+    {
+      /* the column at x has reached its final height */
+      if ( x > x1 )
+	u8g2_draw_quarter_column(u8g2, x, y-1, x0, y0, option);
+      x--;
+      stopx -= ryry2;
+      err += xchg;
+      xchg += ryry2;
+    }
+    else if ( stopx < stopy && x > x1 )
+    {
+      /* last column of this part */
+      u8g2_draw_quarter_column(u8g2, x, y-1, x0, y0, option);
+    }
+  }
 }
 
 void u8g2_DrawFilledEllipse(u8g2_t *u8g2, u8g2_uint_t x0, u8g2_uint_t y0, u8g2_uint_t rx, u8g2_uint_t ry, uint8_t option)
